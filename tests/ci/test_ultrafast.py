@@ -31,6 +31,8 @@ PAGES = {
 	'/locked': """<title>Locked</title><select id=a disabled><option>A<option>B</select>
 <fieldset disabled><input id=b type=date></fieldset><div inert><select id=c><option>A<option>B</select></div>
 <select id=d style="display:none"><option>A<option>B</select><span aria-disabled=true><input id=e type=time></span>""",
+	'/select-duplicates': '<title>Duplicates</title><select aria-label="Duplicate"><option value=x>First</option><option value=x>Second</option></select>',
+	'/select-disabled-optgroup': '<title>Disabled optgroup</title><select aria-label="Grouped"><option value=keep>Keep</option><optgroup disabled><option value=blocked>Blocked</option></optgroup></select>',
 	'/act': """<title>Act</title>
 <form action="/next"><input aria-label="Query" name=q></form>
 <button onclick="document.getElementById('out').textContent = 'Clicked'">Go</button>
@@ -315,6 +317,25 @@ async def test_type_select_date_and_clear(repl, site):
 	assert 'Invalid native date/time value; use its ISO format' in err
 	out, err = await cell(repl, "bu.type(idof('City'), 5)")
 	assert 'TypeError: type needs a string.' in err
+
+
+async def test_type_selects_exact_option_with_duplicate_value(repl, site):
+	await cell(repl, f"new_tab('{site}/select-duplicates'); bu.state()" + IDOF)
+	out, err = await cell(
+		repl,
+		"print(bu.type(idof('Duplicate'), 'Second')); print(js(\"document.querySelector('select').selectedOptions[0].label\"))",
+	)
+	assert err is None, err
+	assert re.search(r'^\[ok\] type \[\d+\] select "Duplicate" = "Second"', out, re.M), out
+	assert re.search(r'^Second$', out, re.M), out
+
+
+async def test_type_rejects_option_in_disabled_optgroup(repl, site):
+	await cell(repl, f"new_tab('{site}/select-disabled-optgroup'); bu.state()" + IDOF)
+	out, err = await cell(repl, "bu.type(idof('Grouped'), 'Blocked')")
+	assert err and 'no option "Blocked"' in err, (out, err)
+	out, err = await cell(repl, 'print(js("document.querySelector(\'select\').value"))')
+	assert err is None and out.splitlines()[0] == 'keep', (out, err)
 
 
 async def test_type_refuses_disabled_inert_and_hidden_native_controls(repl, site):
