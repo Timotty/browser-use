@@ -1093,6 +1093,25 @@ async def test_finish_from_repl_delivers_a_plain_string_for_a_string_schema(tmp_
 	assert (result.status, result.output, len(seen)) == ('completed', 'no', 1)
 
 
+async def test_text_delivers_a_plain_string_for_a_literal_schema(tmp_path):
+	"""After the structured delivery repair, a plain 'yes' is a Literal['yes', 'no'] value, not JSON text."""
+	from typing import Literal
+
+	requests = []
+
+	def fn(messages, info: AgentInfo):
+		requests.append(messages)
+		return ModelResponse(parts=[TextPart('yes')])
+
+	result = await run(
+		build_agent(FunctionModel(fn), output_type=Literal['yes', 'no']),
+		'task',
+		Session(repl=FakeRepl(tmp_path)),
+		'function:x',
+	)
+	assert (result.status, result.output, len(requests)) == ('completed', 'yes', 2)
+
+
 async def test_a_downloaded_file_named_in_the_answer_is_not_called_missing(tmp_path):
 	"""Downloads land in workspace/downloads. An answer naming one ('`report.csv`: north revenue 1200') got the
 	missing-file repair turn ('These linked files do not exist in the workspace: report.csv'): one more request, and the
